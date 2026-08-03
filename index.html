@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Daily Intake — shell</title>
+<style>
+  :root{
+    --bg:#0d0f12; --bg2:#14171c; --panel:#171b21; --panel2:#1c2129;
+    --ink:#e8e6e1; --ink-dim:#a7a39b; --ink-faint:#726d64;
+    --rule:#282d35; --rule2:#333a44;
+    --accent:#c8a45c;
+    --accent2:#7fa7c9;
+    --empirical:#5aa9a0;
+    --values:#c98a5a;
+    --procedural:#9b8bc4;
+    --settled:#5a9c6b; --contested:#c9a24a; --unknow:#9aa0a8;
+    --more:#5a9c6b; --less:#c96a5a; --seen:#7fa7c9;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  html[data-theme="light"]{
+    --bg:#f6f4ef; --bg2:#efece4; --panel:#fbfaf6; --panel2:#f1eee7;
+    --ink:#1c1a16; --ink-dim:#514c43; --ink-faint:#8a8479;
+    --rule:#e0dbcf; --rule2:#d2ccbd;
+    --accent:#a67c2e; --accent2:#3d6a92;
+    --settled:#3f7d50; --contested:#9a7a1e; --unknow:#6d7278;
+    --more:#3f7d50; --less:#b4472f; --seen:#3d6a92;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); font-size:16.5px; line-height:1.62; -webkit-font-smoothing:antialiased}
+  h1,h2,h3,h4{font-family:var(--serif); font-weight:600; line-height:1.2; letter-spacing:.2px}
+  a{color:var(--accent2); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code,.mono{font-family:var(--mono)}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+  #progress{position:fixed; top:0; left:0; height:3px; width:0%;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); z-index:120}
+
+  .wrap{display:grid; grid-template-columns:264px minmax(0,1fr); gap:0; max-width:1400px; margin:0 auto}
+  aside{position:sticky; top:0; align-self:start; height:100vh; overflow-y:auto;
+    border-right:1px solid var(--rule); padding:26px 20px 40px; background:var(--bg)}
+  main{max-width:1080px; width:100%; margin:0 auto; padding:40px 44px 120px}
+
+  .brand{font-family:var(--serif); font-size:21px; font-weight:600; letter-spacing:.3px; line-height:1.15}
+  .brand .wk{color:var(--accent); font-style:italic; font-size:15px; display:block; margin-top:2px}
+  .rail-date{color:var(--ink-faint); font-size:12.5px; margin:8px 0 4px; font-family:var(--mono)}
+  .rail-read{color:var(--ink-dim); font-size:12.5px; margin-bottom:18px; font-family:var(--mono)}
+  nav a{display:flex; align-items:center; gap:9px; padding:7px 10px; border-radius:7px;
+    color:var(--ink-dim); font-size:14px; margin:1px 0; border-left:2px solid transparent}
+  nav a .n{font-family:var(--mono); font-size:11px; color:var(--ink-faint); width:16px; text-align:right}
+  nav a:hover{background:var(--panel2); text-decoration:none; color:var(--ink)}
+  nav a.active{background:var(--panel2); color:var(--ink); border-left-color:var(--accent)}
+  .rail-sec{margin-top:22px; font-size:11px; letter-spacing:1.4px; text-transform:uppercase;
+    color:var(--ink-faint); padding:0 10px 6px}
+  .tools{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+  .tool{font-family:var(--sans); font-size:12px; color:var(--ink-dim); background:var(--panel2);
+    border:1px solid var(--rule); border-radius:6px; padding:6px 9px; cursor:pointer}
+  .tool:hover{border-color:var(--rule2); color:var(--ink)}
+  .tool.on{border-color:var(--accent); color:var(--ink)}
+  .tally{margin-top:14px; background:var(--panel); border:1px solid var(--rule); border-radius:9px; padding:11px 12px}
+  .tally h5{margin:0 0 8px; font-family:var(--sans); font-size:10.5px; letter-spacing:1.2px;
+    text-transform:uppercase; color:var(--ink-faint); font-weight:600}
+  .tally-row{display:flex; justify-content:space-between; font-size:13px; padding:2px 0; color:var(--ink-dim)}
+  .tally-row b{font-family:var(--mono); color:var(--ink)}
+  .tally .more b{color:var(--more)} .tally .less b{color:var(--less)} .tally .seen b{color:var(--seen)}
+  .tally .rated b{color:var(--accent)}
+
+  .kicker{font-family:var(--mono); font-size:11.5px; letter-spacing:2px; text-transform:uppercase;
+    color:var(--accent); margin-bottom:6px}
+  .lede h1{font-size:34px; margin:0 0 6px}
+  .lede .sub{color:var(--ink-dim); font-size:15px; max-width:70ch}
+  .lede{border-bottom:1px solid var(--rule); padding-bottom:22px; margin-bottom:8px}
+
+  section{padding-top:34px; margin-top:6px}
+  section > h2{font-size:25px; margin:0 0 4px; display:flex; align-items:baseline; gap:12px}
+  section > h2 .sn{font-family:var(--mono); font-size:13px; color:var(--ink-faint); font-weight:400}
+  .sec-note{color:var(--ink-faint); font-size:13.5px; margin:0 0 20px; font-style:italic}
+
+  .story{background:var(--panel); border:1px solid var(--rule); border-radius:12px;
+    padding:22px 24px; margin-bottom:20px}
+  .story h3{font-size:21px; margin:0 0 3px}
+  .story .conf{font-family:var(--mono); font-size:11px; color:var(--ink-faint)}
+  .beat{margin-top:16px}
+  .beat-label{font-family:var(--sans); font-size:11px; letter-spacing:1.3px; text-transform:uppercase;
+    color:var(--ink-faint); font-weight:700; margin-bottom:5px; display:flex; align-items:center; gap:9px}
+  .what p{margin:.2em 0}
+  .badge{font-family:var(--sans); font-size:10.5px; font-weight:700; letter-spacing:.6px;
+    padding:3px 9px; border-radius:20px; text-transform:uppercase; border:1px solid}
+  .b-emp{color:var(--empirical); border-color:var(--empirical); background:color-mix(in srgb,var(--empirical) 12%,transparent)}
+  .b-val{color:var(--values); border-color:var(--values); background:color-mix(in srgb,var(--values) 12%,transparent)}
+  .b-proc{color:var(--procedural); border-color:var(--procedural); background:color-mix(in srgb,var(--procedural) 12%,transparent)}
+
+  .disagree{background:var(--panel2); border-radius:9px; padding:13px 15px; border:1px solid var(--rule)}
+  .disagree .agree{color:var(--ink-dim); font-size:13.5px; margin-top:7px; border-top:1px dashed var(--rule2); padding-top:7px}
+
+  .scu{display:grid; grid-template-columns:132px 1fr; gap:1px; border-radius:9px; overflow:hidden; border:1px solid var(--rule)}
+  .scu .tag{padding:9px 12px; font-size:11px; font-weight:700; letter-spacing:.7px; text-transform:uppercase;
+    display:flex; align-items:center; gap:7px; background:var(--panel2)}
+  .scu .txt{padding:9px 14px; background:var(--panel); font-size:14px; color:var(--ink-dim)}
+  .dot{width:9px; height:9px; border-radius:50%; display:inline-block}
+  .t-set{color:var(--settled)} .t-set .dot{background:var(--settled)}
+  .t-con{color:var(--contested)} .t-con .dot{background:var(--contested)}
+  .t-unk{color:var(--unknow)} .t-unk .dot{background:var(--unknow)}
+
+  .struct{border-left:3px solid var(--accent); background:color-mix(in srgb,var(--accent) 7%,var(--panel));
+    padding:13px 17px; border-radius:0 9px 9px 0; margin-top:16px}
+  .struct .beat-label{color:var(--accent)}
+  .struct p{margin:.2em 0; font-size:14.7px}
+  .xlink{margin-top:9px; font-size:13px; color:var(--ink-dim); border-top:1px dashed var(--rule2); padding-top:8px}
+  .xlink b{color:var(--accent)}
+
+  .react{display:flex; align-items:center; gap:7px; margin-top:18px; flex-wrap:wrap;
+    border-top:1px solid var(--rule); padding-top:13px}
+  .rb{font-family:var(--sans); font-size:12.5px; color:var(--ink-dim); background:transparent;
+    border:1px solid var(--rule2); border-radius:20px; padding:5px 13px; cursor:pointer; transition:.12s}
+  .rb:hover{color:var(--ink); border-color:var(--ink-faint)}
+  .rb.more.on{background:var(--more); border-color:var(--more); color:#0d0f12}
+  .rb.less.on{background:var(--less); border-color:var(--less); color:#0d0f12}
+  .rb.seen.on{background:var(--seen); border-color:var(--seen); color:#0d0f12}
+  .stars{display:inline-flex; gap:1px; margin-left:4px}
+  .star{cursor:pointer; color:var(--ink-faint); font-size:17px; line-height:1; padding:2px;
+    background:none; border:none}
+  .star.lit{color:var(--accent)}
+  .react .lbl{font-size:11px; color:var(--ink-faint); margin-right:2px; letter-spacing:.5px}
+
+  .tape{background:#0a0c0f; border:1px solid var(--rule2); border-radius:10px; padding:15px 17px;
+    font-family:var(--mono); font-size:13.5px; overflow-x:auto; white-space:nowrap; color:#d7d3c9}
+  html[data-theme="light"] .tape{background:#1c1a16; color:#e8e6e1}
+  .tape .t{display:inline-block; margin-right:26px}
+  .tape .t .k{color:var(--ink-faint)}
+  .tape .up{color:#63b078} .tape .dn{color:#d1685a} .tape .fl{color:#c8a45c}
+  .tape-cap{font-family:var(--mono); font-size:11px; color:var(--ink-faint); margin:7px 2px 0}
+
+  .post{background:var(--panel); border:1px solid var(--rule); border-radius:11px; padding:17px 19px; margin-bottom:15px}
+  .post .top{display:flex; justify-content:space-between; align-items:baseline; gap:10px}
+  .post .who{font-weight:700; font-size:15px}
+  .post .q{font-family:var(--serif); font-size:16.5px; color:var(--ink); border-left:2px solid var(--rule2);
+    padding-left:13px; margin:9px 0; font-style:italic}
+  .post .why{font-size:14px; color:var(--ink-dim)}
+  .cbadge{font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:.5px; padding:3px 8px;
+    border-radius:5px; text-transform:uppercase; white-space:nowrap}
+  .c-hi{color:var(--settled); border:1px solid var(--settled)}
+  .c-md{color:var(--contested); border:1px solid var(--contested)}
+  .c-lo{color:var(--unknow); border:1px solid var(--unknow)}
+
+  .card{background:var(--panel); border:1px solid var(--rule); border-radius:12px; padding:22px 24px; margin-bottom:18px}
+  .meta{font-family:var(--mono); font-size:12px; color:var(--ink-faint); margin:2px 0 10px}
+  .why-box{background:var(--panel2); border-radius:8px; padding:11px 14px; font-size:14px; color:var(--ink-dim); margin-top:12px}
+  .why-box b{color:var(--ink)}
+
+  .ar{font-family:"Geeza Pro","Noto Naskh Arabic","Amiri",serif; direction:rtl; font-size:20px}
+  table.drill{width:100%; border-collapse:collapse; margin:14px 0; font-size:14.5px}
+  table.drill th,table.drill td{border:1px solid var(--rule); padding:9px 12px; text-align:left}
+  table.drill th{background:var(--panel2); font-family:var(--sans); font-size:11px; letter-spacing:1px;
+    text-transform:uppercase; color:var(--ink-faint); font-weight:700}
+  table.drill td.arcell{font-family:"Geeza Pro","Noto Naskh Arabic",serif; direction:rtl; font-size:19px; text-align:right}
+  .trans{font-family:var(--mono); color:var(--accent2)}
+  .refresh{border-left:3px solid var(--accent2); background:color-mix(in srgb,var(--accent2) 8%,var(--panel));
+    padding:13px 16px; border-radius:0 9px 9px 0; margin-top:14px}
+  .refresh h5{margin:0 0 6px; font-family:var(--sans); font-size:11px; letter-spacing:1.3px;
+    text-transform:uppercase; color:var(--accent2); font-weight:700}
+  details.ans{margin-top:10px; background:var(--panel2); border-radius:8px; padding:4px 14px; border:1px solid var(--rule)}
+  details.ans summary{cursor:pointer; font-size:13.5px; color:var(--ink-dim); padding:7px 0; font-weight:600}
+  details.ans[open] summary{color:var(--ink)}
+
+  .even{display:grid; grid-template-columns:1fr; gap:14px}
+  .pick{display:flex; gap:16px; background:var(--panel); border:1px solid var(--rule); border-radius:11px; padding:16px 18px;
+    margin-bottom:14px}
+  .pick .score{flex:0 0 66px; text-align:center}
+  .pick .score .n{font-family:var(--mono); font-size:24px; font-weight:700; color:var(--accent); line-height:1}
+  .pick .score .l{font-size:9.5px; letter-spacing:1px; color:var(--ink-faint); text-transform:uppercase; margin-top:3px}
+  .pick .body{flex:1 1 auto; min-width:0}
+  .pick .body h4{margin:0 0 2px; font-size:17px}
+  .pick .body .where{font-family:var(--mono); font-size:12px; color:var(--ink-faint); margin-bottom:6px}
+  .pick .body p{margin:0; font-size:14px; color:var(--ink-dim)}
+  .pick .react{margin-top:12px; padding-top:10px}
+
+  .fb-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px}
+  .fb-box label{display:block; font-size:11.5px; letter-spacing:.8px; text-transform:uppercase;
+    color:var(--ink-faint); font-weight:700; margin-bottom:6px}
+  .fb-box textarea{width:100%; min-height:110px; resize:vertical; background:var(--panel); color:var(--ink);
+    border:1px solid var(--rule2); border-radius:9px; padding:11px 13px; font-family:var(--sans); font-size:14px}
+  .fb-actions{display:flex; gap:9px; flex-wrap:wrap; margin:16px 0 10px}
+  .btn{font-family:var(--sans); font-size:13.5px; font-weight:600; border-radius:8px; padding:9px 16px; cursor:pointer;
+    border:1px solid var(--rule2); background:var(--panel2); color:var(--ink)}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#0d0f12}
+  .btn:hover{filter:brightness(1.08)}
+  #copyOut{width:100%; min-height:120px; margin-top:12px; background:#0a0c0f; color:#d7d3c9;
+    border:1px solid var(--rule2); border-radius:9px; padding:12px 14px; font-family:var(--mono); font-size:12.5px}
+  html[data-theme="light"] #copyOut{background:#1c1a16; color:#e8e6e1}
+  #copyMsg{font-size:13px; color:var(--settled); margin-left:6px; font-weight:600}
+
+  footer{margin-top:40px; border-top:1px solid var(--rule); padding-top:20px; color:var(--ink-faint); font-size:13px}
+  .flag{color:var(--contested); font-family:var(--mono); font-size:11.5px}
+
+  #ovl,#composer{position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(3px); z-index:200;
+    display:none; align-items:center; justify-content:center}
+  #ovl.show,#composer.show{display:flex}
+  .ovl-card{background:var(--panel); border:1px solid var(--rule2); border-radius:14px; padding:26px 30px; max-width:440px; width:90%}
+  .ovl-card h3{margin:0 0 14px; font-size:20px}
+  .kb{display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--rule); font-size:14px}
+  .kb kbd{font-family:var(--mono); background:var(--panel2); border:1px solid var(--rule2); border-radius:5px;
+    padding:2px 8px; font-size:12px; color:var(--ink)}
+  .focused{outline:2px solid var(--accent); outline-offset:4px; border-radius:12px}
+
+  /* composer */
+  .comp-card{background:var(--panel); border:1px solid var(--rule2); border-radius:14px; padding:24px 26px;
+    max-width:900px; width:94%; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column}
+  .comp-card h3{margin:0 0 3px; font-size:22px}
+  .comp-card .hint{color:var(--ink-faint); font-size:13.5px; margin:0 0 14px}
+  #src{width:100%; flex:1 1 auto; min-height:320px; resize:vertical; background:#0a0c0f; color:#d7d3c9;
+    border:1px solid var(--rule2); border-radius:9px; padding:14px 16px; font-family:var(--mono);
+    font-size:13px; line-height:1.55; tab-size:2}
+  html[data-theme="light"] #src{background:#1c1a16; color:#e8e6e1}
+  .comp-actions{display:flex; gap:9px; flex-wrap:wrap; margin-top:14px; align-items:center}
+  .comp-err{color:var(--less); font-size:13px; font-weight:600}
+  .comp-ok{color:var(--settled); font-size:13px; font-weight:600}
+  details.spec{margin-top:12px; border-top:1px solid var(--rule); padding-top:10px}
+  details.spec summary{cursor:pointer; font-size:13px; color:var(--ink-dim); font-weight:600}
+  details.spec pre{background:var(--panel2); border:1px solid var(--rule); border-radius:8px;
+    padding:12px 14px; overflow:auto; max-height:280px; font-size:12px; font-family:var(--mono);
+    color:var(--ink-dim); white-space:pre-wrap}
+
+  .empty{text-align:center; padding:90px 20px}
+  .empty h1{font-size:30px; margin:0 0 8px}
+  .empty p{color:var(--ink-dim); max-width:52ch; margin:0 auto 22px}
+
+  @media (max-width:900px){
+    .wrap{grid-template-columns:1fr}
+    aside{position:static; height:auto; border-right:none; border-bottom:1px solid var(--rule)}
+    main{padding:26px 20px 90px}
+    .cols,.fb-grid{grid-template-columns:1fr}
+    .comp-card{padding:18px 16px; width:96%; max-height:94vh}
+    #src{min-height:180px; flex:0 0 auto; font-size:12px}
+    .comp-actions{position:sticky; bottom:0; background:var(--panel); padding:10px 0 2px; margin-top:10px}
+    .comp-actions .btn{flex:1 1 auto; text-align:center}
+  }
+  body.collapsed .beat.hideable{display:none}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto} *{transition:none !important}}
+
+  @media print{
+    #progress,aside,.react,.tools,.tally,#ovl,#composer,.fb-actions,#copyOut,#copyMsg{display:none !important}
+    .wrap{grid-template-columns:1fr} main{max-width:100%; padding:0}
+    body{background:#fff; color:#000; font-size:11pt}
+    .story,.card,.post,.pick{break-inside:avoid; border-color:#ccc}
+    a{color:#000}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<div class="wrap">
+  <aside>
+    <div class="brand">The Daily Intake<span class="wk" id="brandEd">shell</span></div>
+    <div class="rail-date" id="railDate">no issue loaded</div>
+    <div class="rail-read" id="railRead">—</div>
+    <nav id="nav"></nav>
+
+    <div class="rail-sec">Tools</div>
+    <div class="tools">
+      <button class="tool" id="btnReload">⟳ Reload issue</button>
+      <button class="tool" id="btnPaste">✎ Paste issue</button>
+      <button class="tool" id="btnTheme">◑ Light</button>
+      <button class="tool" id="btnCollapse">⊟ Collapse analysis</button>
+      <button class="tool" onclick="window.print()">⎙ Print / PDF</button>
+      <button class="tool" id="btnKeys">⌨ Shortcuts</button>
+    </div>
+
+    <div class="tally">
+      <h5>Reaction tally</h5>
+      <div class="tally-row more"><span>＋ More</span><b id="tMore">0</b></div>
+      <div class="tally-row less"><span>− Less</span><b id="tLess">0</b></div>
+      <div class="tally-row seen"><span>✓ Seen</span><b id="tSeen">0</b></div>
+      <div class="tally-row rated"><span>★ Rated</span><b id="tRated">0</b></div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div class="empty">
+      <h1>No issue loaded</h1>
+      <p>Paste today's intake source to render it. The shell handles layout, navigation, reactions, and export — the model only writes content.</p>
+      <button class="btn primary" id="btnPaste2">Paste issue</button>
+    </div>
+  </main>
+</div>
+
+<div id="ovl">
+  <div class="ovl-card">
+    <h3>Keyboard shortcuts</h3>
+    <div class="kb"><span>Next / previous item</span><span><kbd>j</kbd> <kbd>k</kbd></span></div>
+    <div class="kb"><span>＋ More on focused item</span><kbd>f</kbd></div>
+    <div class="kb"><span>− Less on focused item</span><kbd>x</kbd></div>
+    <div class="kb"><span>✓ Seen on focused item</span><kbd>g</kbd></div>
+    <div class="kb"><span>Collapse / expand analysis</span><kbd>c</kbd></div>
+    <div class="kb"><span>Toggle light / dark</span><kbd>t</kbd></div>
+    <div class="kb"><span>Paste a new issue</span><kbd>p</kbd></div>
+    <div class="kb"><span>This help</span><kbd>?</kbd></div>
+    <div class="kb" style="border-bottom:none"><span>Close overlay</span><kbd>Esc</kbd></div>
+  </div>
+</div>
+
+<div id="composer">
+  <div class="comp-card">
+    <h3>Paste today's intake</h3>
+    <p class="hint">Plain-text source in the intake format. Nothing is sent anywhere — it renders in place.</p>
+    <textarea id="src" spellcheck="false" placeholder="@meta&#10;edition: Weekend&#10;date: Sunday, August 2, 2026&#10;..."></textarea>
+    <div class="comp-actions">
+      <button class="btn primary" id="btnRender">Render issue</button>
+      <button class="btn" id="btnSpec">Copy format spec</button>
+      <button class="btn" id="btnSample">Load sample</button>
+      <button class="btn" id="btnClose">Close</button>
+      <span id="compMsg"></span>
+    </div>
+    <details class="spec">
+      <summary>Format reference</summary>
+      <pre id="specText"></pre>
+    </details>
+  </div>
+</div>
+
+<script>
+/* ---------- format spec (also the thing you hand to the retrieval model) ---------- */
+const SPEC = `INTAKE SOURCE FORMAT
+Line-oriented. A block starts with @name. Fields are "key: value".
+A value continues onto following lines until the next "key:" or "@block".
+Blank lines inside a value become paragraph breaks.
+Inline: **bold**  *italic*  \`code\`  [text](url)  ((flag text))
+
+@meta
+edition: Weekend
+date: Sunday, August 2, 2026
+kicker: SUN · 2026-08-02
+title: Sunday · August 2, 2026 · lighter weekend read
+lede: The week, read for its structure — not its noise.
+sub: Three running threads that turn out to share one skeleton...
+
+@section World roundup
+note: The three biggest ongoing threads. Watch the structural reads.
+
+@story
+title: US–Iran war grinds into its 156th day
+conf: Day ~156 since 28 Feb · ongoing thread — not retired
+what: The US paused its airstrike campaign overnight... [CNN live](https://...)
+type: empirical            (empirical | values | procedural)
+disagree: The axis is not "hawks vs. doves." It is a forecast...
+agree: Where coverage overstates the gap: almost no serious party...
+settled: Strikes were paused overnight Jul 30–31. On the record.
+contested: Whether "final stages" means days or a familiar stall.
+unknowable: Whether any Hormuz understanding survives hardliners.
+struct: This is a commitment problem in its textbook form...
+xlink: hold this "commitment problem + missing enforcer" frame...
+
+@section Markets & macro
+note: A short weekend read. Figures are Friday's close.
+
+@tape
+S&P 500 | 7,489.72 | up 0.7%
+UST 10Y | 4.75% | up 8bp
+Gold | $4,107 | flat mo
+BTC | ~$63,400 | flat
+@cap Close Fri 31 Jul 2026. Gold logged its first monthly gain since February.
+
+@prose
+July's tape held a quiet contradiction: equities printed near-records...
+
+@note Structural note · plumbing & monetary systems
+Tooze's lens (fiscal dominance): when the term premium is set less by...
+
+@section Top posts
+@post
+who: @realDonaldTrump / Truth Social
+conf: high                 (high | medium | low)
+flag: yes                  (optional — adds ⚑)
+quote: Historic agreement for the COMPLETE DISARMAMENT of Hamas.
+why: The post that moved oil and set the week's diplomatic frame...
+
+@section The lecture
+@card
+title: Michael Sugrue — "Hegel's Philosophy of History"
+meta: recorded lecture · ≈45 min · youtube.com/watch?v=...
+body: Sugrue at full density — the dense, examined-on-it register...
+why: **Why it fits this week:** Hegel's Philosophy of History is...
+
+@section Egyptian Arabic
+@prose
+Colloquial Masri, ~20 minutes. Builds on L1 → L4. Today: attached pronouns.
+
+@table Script | Transliteration | English
+بيت | beet | house
+عربية | 'arabeyya | car
+
+@note Grammar refresher · the attached pronouns
+In Masri, "my / your / his" are suffixes glued onto the noun...
+
+@answers Practice — put it together
+q: "I saw his car yesterday."
+a: شفت عربيته إمبارح — shoft 'arabey-tu embaareH
+q: "Their house is big."
+a: بيتهم كبير — beet-hum kebir
+
+@section Tonight
+@pick
+score: 97
+title: One Battle After Another
+where: HBO Max · Paul Thomas Anderson · political thriller
+body: PTA's radical-on-the-run epic — DiCaprio and Sean Penn...
+
+@footer
+Register: material pitched at people who'll be examined on it.
+Figures verified against cited pages; anything unconfirmed is flagged.`;
+
+document.getElementById('specText').textContent = SPEC;
+
+/* ---------- inline formatting ---------- */
+const esc = s => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function inline(s){
+  let t = esc(s);
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  t = t.replace(/\(\(([^)]+)\)\)/g,'<span class="flag">⚑ $1</span>');
+  t = t.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+  t = t.replace(/(^|[^*])\*([^*]+)\*/g,'$1<i>$2</i>');
+  t = t.replace(/`([^`]+)`/g,'<code>$1</code>');
+  return t;
+}
+const paras = s => (s||'').split(/\n\s*\n/).filter(Boolean)
+  .map(p=>'<p>'+inline(p.trim().replace(/\n/g,' '))+'</p>').join('');
+const hasArabic = s => /[\u0600-\u06FF]/.test(s||'');
+
+/* ---------- parser ---------- */
+const BODY_ONLY = new Set(['prose','note','footer']);
+const RAW_ROWS  = new Set(['tape','table']);
+
+function parse(text){
+  const lines = text.replace(/\r/g,'').split('\n');
+  const blocks = [];
+  let cur = null, key = null;
+
+  const push = () => { if(cur) blocks.push(cur); };
+
+  for (const raw of lines){
+    const line = raw.replace(/\s+$/,'');
+    const at = line.match(/^@([a-z]+)\s*(.*)$/i);
+    if (at){
+      const name = at[1].toLowerCase();
+      if (name === 'cap'){
+        if (cur && cur._t === 'tape') cur.cap = at[2];
+        continue;
+      }
+      push();
+      cur = { _t:name, arg:at[2].trim(), rows:[], pairs:[] };
+      key = null;
+      continue;
+    }
+    if (!cur){ continue; }
+
+    const kv = line.match(/^([a-z][a-z0-9_]*)\s*:\s*([\s\S]*)$/i);
+    if (kv && !RAW_ROWS.has(cur._t) && !BODY_ONLY.has(cur._t)){
+      key = kv[1].toLowerCase();
+      if (key === 'q' || key === 'a'){ cur.pairs.push([key, kv[2]]); key = '__pair'; }
+      else cur[key] = kv[2];
+      continue;
+    }
+    if (key === '__pair' && line.trim()){
+      const last = cur.pairs[cur.pairs.length-1];
+      if (last) last[1] += '\n' + line;
+      continue;
+    }
+    if (RAW_ROWS.has(cur._t)){
+      if (line.trim()) cur.rows.push(line.split('|').map(s=>s.trim()));
+      continue;
+    }
+    if (key){ cur[key] += '\n' + line; continue; }
+    if (line.trim()) cur.body = (cur.body ? cur.body + '\n' : '') + line;
+  }
+  push();
+  return blocks;
+}
+
+/* ---------- renderers ---------- */
+const BADGE = { empirical:['b-emp','Empirical bet'], values:['b-val','Values clash'], procedural:['b-proc','Procedural'] };
+const CONF  = { high:['c-hi','Conf: High'], medium:['c-md','Conf: Medium'], low:['c-lo','Conf: Low'] };
+
+function reactBar(){
+  return `<div class="react">
+    <span class="lbl">React</span>
+    <button class="rb more" data-r="more">＋ More like this</button>
+    <button class="rb less" data-r="less">− Less like this</button>
+    <button class="rb seen" data-r="seen">✓ Seen it</button>
+    <span class="stars">${[1,2,3,4,5].map(n=>`<button class="star" data-s="${n}" aria-label="Rate ${n}">★</button>`).join('')}</span>
+  </div>`;
+}
+
+function renderStory(b){
+  const t = (b.type || '').toLowerCase();
+  const bd = BADGE[t];
+  let h = `<article class="story" tabindex="-1">
+    <h3>${inline(b.title||'Untitled')}</h3>
+    ${b.conf?`<div class="conf">${inline(b.conf)}</div>`:''}`;
+
+  if (b.what) h += `<div class="beat what"><div class="beat-label">① What happened</div>${paras(b.what)}</div>`;
+
+  if (b.disagree){
+    h += `<div class="beat hideable">
+      <div class="beat-label">② The real disagreement ${bd?`<span class="badge ${bd[0]}">${bd[1]}</span>`:''}</div>
+      <div class="disagree">${paras(b.disagree)}${b.agree?`<div class="agree">${inline(b.agree.replace(/\n/g,' '))}</div>`:''}</div>
+    </div>`;
+  }
+
+  if (b.settled || b.contested || b.unknowable){
+    const row = (cls,label,txt) => txt
+      ? `<div class="tag ${cls}"><span class="dot"></span>${label}</div><div class="txt">${inline(txt.replace(/\n/g,' '))}</div>` : '';
+    h += `<div class="beat hideable"><div class="beat-label">③ Settled · contested · unknowable</div>
+      <div class="scu">
+        ${row('t-set','Settled',b.settled)}
+        ${row('t-con','Contested',b.contested)}
+        ${row('t-unk','Unknowable now',b.unknowable)}
+      </div></div>`;
+  }
+
+  if (b.struct){
+    h += `<div class="beat hideable struct"><div class="beat-label">④ Structural read</div>
+      ${paras(b.struct)}
+      ${b.xlink?`<div class="xlink"><b>Cross-link →</b> ${inline(b.xlink.replace(/\n/g,' '))}</div>`:''}</div>`;
+  }
+  return h + reactBar() + `</article>`;
+}
+
+function renderTape(b){
+  const cells = b.rows.map(r=>{
+    const [k,v,move=''] = r;
+    let cls='fl', mark=move;
+    if (/^up\b|▲/i.test(move)){ cls='up'; mark='▲ '+move.replace(/^up\s*/i,''); }
+    else if (/^down\b|▼/i.test(move)){ cls='dn'; mark='▼ '+move.replace(/^down\s*/i,''); }
+    else if (move) mark='• '+move.replace(/^flat\s*/i,'');
+    return `<span class="t"><span class="k">${esc(k)}</span> ${esc(v)} <span class="${cls}">${esc(mark)}</span></span>`;
+  }).join('');
+  return `<div class="tape">${cells}</div>${b.cap?`<div class="tape-cap">${inline(b.cap)}</div>`:''}`;
+}
+
+function renderPost(b){
+  const c = CONF[(b.conf||'').toLowerCase()] || CONF.high;
+  const flag = /^(y|yes|true|1)$/i.test(b.flag||'') ? ' <span class="flag">⚑</span>' : '';
+  return `<article class="post" tabindex="-1">
+    <div class="top"><span class="who">${inline(b.who||'')}</span>
+      <span class="cbadge ${c[0]}">${c[1]}</span></div>
+    ${b.quote?`<div class="q">${inline(b.quote.replace(/\n/g,' '))}</div>`:''}
+    ${b.why?`<div class="why hideable">${paras(b.why)}${flag}</div>`:''}
+    ${reactBar()}</article>`;
+}
+
+function renderCard(b){
+  return `<article class="card" tabindex="-1">
+    <h3 style="margin:0 0 2px;font-size:20px">${inline(b.title||'')}</h3>
+    ${b.meta?`<div class="meta">${inline(b.meta)}</div>`:''}
+    ${b.body?paras(b.body):''}
+    ${b.why?`<div class="why-box hideable">${paras(b.why)}</div>`:''}
+    ${reactBar()}</article>`;
+}
+
+function renderPick(b){
+  return `<article class="pick" tabindex="-1">
+    <div class="score"><div class="n">${esc(b.score||'—')}</div><div class="l">RT critics</div></div>
+    <div class="body">
+      <h4>${inline(b.title||'')}</h4>
+      ${b.where?`<div class="where">${inline(b.where)}</div>`:''}
+      ${b.body?`<p>${inline(b.body.replace(/\n/g,' '))}</p>`:''}
+      ${reactBar()}
+    </div></article>`;
+}
+
+function renderTable(b){
+  const head = (b.arg||'').split('|').map(s=>s.trim()).filter(Boolean);
+  const th = head.length ? `<thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>` : '';
+  const tb = b.rows.map(r=>`<tr>${r.map(c=>
+    `<td class="${hasArabic(c)?'arcell':''}">${inline(c)}</td>`).join('')}</tr>`).join('');
+  return `<table class="drill">${th}<tbody>${tb}</tbody></table>`;
+}
+
+function renderAnswers(b){
+  const qs = b.pairs.filter(p=>p[0]==='q').map(p=>`<p>${inline(p[1])}</p>`).join('');
+  const as = b.pairs.filter(p=>p[0]==='a').map(p=>`<p>${inline(p[1])}</p>`).join('');
+  return `${b.arg?`<div class="beat-label" style="margin-top:14px">${esc(b.arg)}</div>`:''}
+    ${qs}<details class="ans"><summary>Show answers</summary>${as}</details>`;
+}
+
+/* ---------- assemble ---------- */
+function build(text){
+  const blocks = parse(text);
+  const meta = blocks.find(b=>b._t==='meta') || {};
+  const foot = blocks.find(b=>b._t==='footer');
+  let html = '', nav = '', n = 0, open = false;
+
+  html += `<div class="lede">
+    ${meta.kicker?`<div class="kicker">${esc(meta.kicker)}</div>`:''}
+    <h1>${inline(meta.title||meta.date||'The Daily Intake')}</h1>
+    ${meta.lede?`<div class="sub" style="font-style:italic;color:var(--accent)">${inline(meta.lede)}</div>`:''}
+    ${meta.sub?`<div class="sub">${inline(meta.sub)}</div>`:''}
+  </div>`;
+
+  for (const b of blocks){
+    switch(b._t){
+      case 'meta': case 'footer': break;
+      case 'section': {
+        if (open) html += '</section>';
+        n++; const id = 's'+n; open = true;
+        const num = String(n).padStart(2,'0');
+        html += `<section id="${id}"><h2><span class="sn">${num}</span>${inline(b.arg)}</h2>
+          ${b.note?`<p class="sec-note">${inline(b.note)}</p>`:''}`;
+        nav += `<a href="#${id}"><span class="n">${num}</span>${esc(b.arg)}</a>`;
+        break;
+      }
+      case 'story':   html += renderStory(b); break;
+      case 'tape':    html += renderTape(b); break;
+      case 'post':    html += renderPost(b); break;
+      case 'card':    html += renderCard(b); break;
+      case 'pick':    html += renderPick(b); break;
+      case 'table':   html += renderTable(b); break;
+      case 'answers': html += renderAnswers(b); break;
+      case 'prose':   html += `<div class="beat">${paras(b.body)}</div>`; break;
+      case 'note':    html += `<div class="refresh hideable">${b.arg?`<h5>${esc(b.arg)}</h5>`:''}${paras(b.body)}</div>`; break;
+      default: break;
+    }
+  }
+  if (open) html += '</section>';
+
+  // feedback + footer
+  n++;
+  nav += `<a href="#fb"><span class="n">${String(n).padStart(2,'0')}</span>Feedback</a>`;
+  html += `<section id="fb"><h2><span class="sn">${String(n).padStart(2,'0')}</span>Feedback</h2>
+    <p class="sec-note">React on any item above, jot notes below, then copy it out. It teaches tomorrow's pick.</p>
+    <div class="fb-grid">
+      <div class="fb-box"><label>News &amp; the analysis</label><textarea id="fb1"></textarea></div>
+      <div class="fb-box"><label>Media — video, Arabic &amp; tonight</label><textarea id="fb2"></textarea></div>
+      <div class="fb-box"><label>The format itself</label><textarea id="fb3"></textarea></div>
+    </div>
+    <div class="fb-actions">
+      <button class="btn primary" id="btnCopy">Copy my feedback</button>
+      <button class="btn" id="btnDl">⤓ Download as file</button>
+      <button class="btn" id="btnReset">Reset</button>
+      <span id="copyMsg"></span>
+    </div>
+    <textarea id="copyOut" readonly placeholder="Your feedback appears here."></textarea>
+  </section>`;
+
+  if (foot) html += `<footer>${paras(foot.body)}</footer>`;
+
+  document.getElementById('main').innerHTML = html;
+  document.getElementById('nav').innerHTML = nav;
+  document.getElementById('brandEd').textContent = meta.edition || 'edition';
+  document.getElementById('railDate').textContent = meta.kicker || meta.date || '';
+  const words = document.getElementById('main').innerText.split(/\s+/).length;
+  document.getElementById('railRead').textContent = Math.max(1,Math.round(words/210))+' min read';
+
+  wire();
+  return blocks.length;
+}
+
+/* ---------- interaction ---------- */
+let items = [], focus = -1;
+const state = new Map();
+
+function wire(){
+  items = [...document.querySelectorAll('.story,.post,.card,.pick')];
+  items.forEach((el,i)=>{
+    el.dataset.i = i;
+    if(!state.has(i)) state.set(i,{more:false,less:false,seen:false,stars:0});
+    el.querySelectorAll('.rb').forEach(btn=>{
+      btn.addEventListener('click',()=>toggle(i,btn.dataset.r));
+    });
+    el.querySelectorAll('.star').forEach(st=>{
+      st.addEventListener('click',()=>{
+        const s = state.get(i);
+        s.stars = (s.stars === +st.dataset.s) ? 0 : +st.dataset.s;
+        paint(i); tally();
+      });
+    });
+  });
+  document.getElementById('btnCopy')?.addEventListener('click',copyFeedback);
+  document.getElementById('btnDl')?.addEventListener('click',download);
+  document.getElementById('btnReset')?.addEventListener('click',()=>{
+    ['fb1','fb2','fb3','copyOut'].forEach(id=>{const e=document.getElementById(id); if(e) e.value='';});
+    state.forEach((v,k)=>{ state.set(k,{more:false,less:false,seen:false,stars:0}); paint(k); });
+    tally();
+  });
+  tally();
+}
+
+function toggle(i,r){
+  const s = state.get(i);
+  s[r] = !s[r];
+  if (r==='more' && s.more) s.less = false;
+  if (r==='less' && s.less) s.more = false;
+  paint(i); tally();
+}
+function paint(i){
+  const el = items[i], s = state.get(i);
+  ['more','less','seen'].forEach(r=>el.querySelector('.rb.'+r)?.classList.toggle('on',s[r]));
+  el.querySelectorAll('.star').forEach(st=>st.classList.toggle('lit',+st.dataset.s <= s.stars));
+}
+function tally(){
+  let m=0,l=0,sn=0,r=0;
+  state.forEach(s=>{ if(s.more)m++; if(s.less)l++; if(s.seen)sn++; if(s.stars)r++; });
+  document.getElementById('tMore').textContent=m;
+  document.getElementById('tLess').textContent=l;
+  document.getElementById('tSeen').textContent=sn;
+  document.getElementById('tRated').textContent=r;
+}
+function label(i){
+  const el = items[i];
+  return (el.querySelector('h3,h4,.who')?.textContent || 'item '+(i+1)).trim();
+}
+function feedbackText(){
+  const lines = ['# Intake feedback — '+(document.getElementById('railDate').textContent||'')];
+  const react = [];
+  state.forEach((s,i)=>{
+    const bits=[];
+    if(s.more)bits.push('MORE'); if(s.less)bits.push('LESS');
+    if(s.seen)bits.push('SEEN'); if(s.stars)bits.push(s.stars+'★');
+    if(bits.length) react.push(`- ${label(i)} — ${bits.join(', ')}`);
+  });
+  if(react.length){ lines.push('','## Reactions',...react); }
+  const boxes = [['News & analysis','fb1'],['Media','fb2'],['Format','fb3']];
+  const notes = boxes.filter(([,id])=>document.getElementById(id)?.value.trim());
+  if(notes.length){
+    lines.push('','## Notes');
+    notes.forEach(([t,id])=>lines.push(`**${t}:** ${document.getElementById(id).value.trim()}`));
+  }
+  return lines.join('\n');
+}
+function copyFeedback(){
+  const t = feedbackText();
+  document.getElementById('copyOut').value = t;
+  navigator.clipboard?.writeText(t).then(
+    ()=>msg('copyMsg','Copied.'),
+    ()=>msg('copyMsg','Select the box below and copy.')
+  );
+}
+function download(){
+  const blob = new Blob([feedbackText()],{type:'text/markdown'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'intake-feedback.md';
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function msg(id,t){ const e=document.getElementById(id); if(!e)return; e.textContent=t; setTimeout(()=>e.textContent='',2200); }
+
+/* focus movement */
+function move(d){
+  if(!items.length) return;
+  items[focus]?.classList.remove('focused');
+  focus = Math.max(0, Math.min(items.length-1, focus+d));
+  items[focus].classList.add('focused');
+  items[focus].scrollIntoView({block:'center',behavior:'smooth'});
+}
+
+/* chrome */
+const $ = id => document.getElementById(id);
+$('btnTheme').addEventListener('click',theme);
+function theme(){
+  const h=document.documentElement;
+  const next = h.dataset.theme==='dark' ? 'light':'dark';
+  h.dataset.theme = next;
+  $('btnTheme').textContent = next==='dark' ? '◑ Light' : '◐ Dark';
+}
+$('btnCollapse').addEventListener('click',()=>{
+  document.body.classList.toggle('collapsed');
+  $('btnCollapse').classList.toggle('on',document.body.classList.contains('collapsed'));
+});
+$('btnKeys').addEventListener('click',()=>$('ovl').classList.add('show'));
+$('ovl').addEventListener('click',e=>{ if(e.target.id==='ovl') $('ovl').classList.remove('show'); });
+
+const openComposer = ()=>{ $('composer').classList.add('show'); $('src').focus(); };
+$('btnPaste').addEventListener('click',openComposer);
+$('btnPaste2')?.addEventListener('click',openComposer);
+$('btnClose').addEventListener('click',()=>$('composer').classList.remove('show'));
+$('composer').addEventListener('click',e=>{ if(e.target.id==='composer') $('composer').classList.remove('show'); });
+$('btnSpec').addEventListener('click',()=>{
+  navigator.clipboard?.writeText(SPEC).then(()=>msg('compMsg','Format spec copied.'),()=>msg('compMsg','Copy failed — open the reference below.'));
+});
+$('btnRender').addEventListener('click',()=>{
+  const t = $('src').value.trim();
+  if(!t){ msg('compMsg','Nothing to render — paste the source first.'); return; }
+  try{
+    const n = build(t);
+    if(!n){ msg('compMsg','No blocks found. Check that lines start with @.'); return; }
+    $('composer').classList.remove('show');
+    focus = -1; window.scrollTo({top:0});
+  }catch(err){
+    msg('compMsg','Parse failed: '+err.message);
+  }
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ $('ovl').classList.remove('show'); $('composer').classList.remove('show'); return; }
+  if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if(e.key==='j') move(1);
+  else if(e.key==='k') move(-1);
+  else if(e.key==='f' && focus>=0) toggle(focus,'more');
+  else if(e.key==='x' && focus>=0) toggle(focus,'less');
+  else if(e.key==='g' && focus>=0) toggle(focus,'seen');
+  else if(e.key==='c') $('btnCollapse').click();
+  else if(e.key==='t') theme();
+  else if(e.key==='p') openComposer();
+  else if(e.key==='?') $('ovl').classList.toggle('show');
+});
+
+/* scroll progress + active nav */
+addEventListener('scroll',()=>{
+  const h = document.documentElement;
+  const pct = h.scrollTop / Math.max(1,(h.scrollHeight - h.clientHeight)) * 100;
+  $('progress').style.width = pct+'%';
+  let active = null;
+  document.querySelectorAll('main section').forEach(s=>{
+    if (s.getBoundingClientRect().top < 140) active = s.id;
+  });
+  document.querySelectorAll('#nav a').forEach(a=>
+    a.classList.toggle('active', a.getAttribute('href') === '#'+active));
+},{passive:true});
+
+/* sample */
+const SAMPLE = `@meta
+edition: Weekend
+kicker: SUN · 2026-08-02
+title: Sunday · August 2, 2026 · lighter weekend read
+lede: The week, read for its structure — not its noise.
+sub: Three running threads that turn out to share one skeleton, a war-premium tape, and a lecture on the logic beneath every particular history.
+
+@section World roundup
+note: The three biggest ongoing threads. Watch the structural reads — this week they rhyme.
+
+@story
+title: US–Iran war grinds into its 156th day as Washington pauses strikes
+conf: Day ~156 since 28 Feb · ongoing thread — not retired
+what: The US paused its airstrike campaign in Iran overnight into Friday, with Trump saying he had cancelled planned attacks while remaining open to negotiating. Tehran, via Oman, says Strait of Hormuz talks are in their final stages.
+type: empirical
+disagree: The axis is not "hawks vs. doves." It is a forecast: does coercive pressure-plus-pause bring a durable settlement, or does it just buy time for both sides to reload?
+agree: Where coverage overstates the gap: almost no serious party wants the US ground-committed in Iran. The fight is over sequencing and credibility, not aims.
+settled: Strikes were paused overnight Jul 30–31; talks are brokered through Oman.
+contested: Whether "final stages" means a deal in days or a familiar stall.
+unknowable: Whether any Hormuz understanding survives contact with hardliners.
+struct: This is a commitment problem in its textbook form: a war sustained less by irreconcilable aims than by the fact that neither side can credibly bind its future self. Hormuz is the positional good that makes the game stable — Iran's leverage is a threat that is self-deterring.
+xlink: hold this "commitment problem + missing enforcer" frame. It reappears below.
+
+@section Markets & macro
+note: A short weekend read. Figures are Friday's close.
+
+@tape
+S&P 500 | 7,489.72 | up 0.7%
+UST 10Y | 4.75% | up 8bp
+WTI | $84.67 | up 1.3%
+Gold | $4,107 | flat mo
+@cap Close Fri 31 Jul 2026. Gold logged its first monthly gain since February.
+
+@prose
+July's tape held a quiet contradiction: equities printed near-records and the Fed held, yet the 10-year rose on inflation worry while gold broke above $4,100. Stocks-up, yields-up, gold-up is not the pattern of a clean growth story — it's a market re-pricing the denominator.
+
+@note Structural note · plumbing & monetary systems
+Watch the 10-year and gold moving in step: that's the regime signal, not the S&P headline.
+
+@section Top posts
+note: Four things that framed the week. Two advance the roundup threads; two don't.
+
+@post
+who: @realDonaldTrump / Truth Social
+conf: high
+flag: yes
+quote: Historic agreement for the COMPLETE DISARMAMENT of Hamas.
+why: The post that moved oil and set the week's diplomatic frame. The announcement ran ahead of the verification — a declaration of an accomplished fact about a process that is still a claimed roadmap. ((verify against Israeli confirmation)) [Axios](https://www.axios.com)
+
+@post
+who: The chart traders shared: gold > $4,100
+conf: medium
+quote: Gold broke above $4,100/oz on Jul 31 — its first monthly gain since February.
+why: A number that traveled because it's a regime marker, not a day-trade. The macro crowd shared it precisely because it contradicts the "risk-on" headline.
+
+@section The lecture
+note: New-upload check ran first: no confirmed fresh drop, so the centerpiece rotates to the meaning lane.
+
+@card
+title: Michael Sugrue — "Hegel's Philosophy of History"
+meta: recorded lecture · ≈45 min · runtime approximate
+body: Sugrue at full density — the dense, examined-on-it register you rate as ideal, no scaffolding, no recap. He walks Hegel's claim that history is not one damned thing after another but the unfolding of a rational structure.
+why: **Why it fits this week:** where your roundup found one commitment-problem skeleton under three conflicts, Hegel is making the maximal version of that move. You needn't buy the metaphysics to steal the method.
+
+@section Egyptian Arabic · Lesson 5
+note: Colloquial Masri, ~20 minutes. Today: the attached pronouns — possessive & object suffixes.
+
+@table Script | Transliteration | English
+بيت | beet | house
+عربية | 'arabeyya | car
+شغل | shoghl | work / job
+كلام | kalaam | words / talk
+
+@note Grammar refresher · the attached pronouns
+In Masri, "my / your / his" are suffixes glued onto the noun. The same suffixes glue onto a verb to mean "…me / …you / …him" — so one table does double duty for possession and objects.
+
+@answers Practice — put it together
+q: "I saw his car yesterday."
+a: شفت عربيته إمبارح — shoft 'arabey-tu embaareH
+q: "Their house is big."
+a: بيتهم كبير — beet-hum kebir (no verb "to be" in the present — the suffix does the work)
+
+@section Tonight
+note: Movies only. Three streaming now, verified scores, none in your watch-log.
+
+@pick
+score: 97
+title: One Battle After Another
+where: HBO Max · Paul Thomas Anderson · political thriller
+body: PTA's radical-on-the-run epic — a propulsive, funny, deadly-serious study of a movement and the state that hunts it. The rare consensus masterpiece that's also a genuine thriller.
+
+@pick
+score: 96
+title: The Seed of the Sacred Fig
+where: Hulu · Mohammad Rasoulof · Iranian political thriller
+body: A domestic thriller that is, structurally, an anatomy of how a repressive system reproduces itself inside a single household. Directly adjacent to your foreign-policy interests.
+
+@footer
+Register: material pitched at people who'll be examined on it. Anything unconfirmed is ((flagged)).`;
+$('btnSample').addEventListener('click',()=>{ $('src').value = SAMPLE; msg('compMsg','Sample loaded — hit Render issue.'); });
+
+/* ---------- auto-load today's issue ---------- */
+function setEmpty(title, body, showBtn){
+  document.getElementById('main').innerHTML =
+    `<div class="empty"><h1>${esc(title)}</h1><p>${esc(body)}</p>
+     ${showBtn?'<button class="btn primary" id="btnPaste3">Paste issue</button>':''}</div>`;
+  document.getElementById('btnPaste3')?.addEventListener('click',openComposer);
+}
+
+async function loadIssue(){
+  const day = new URLSearchParams(location.search).get('d');
+  const url = day ? `issues/${day}.txt` : 'latest.txt';
+  setEmpty('Loading', day ? `Fetching the issue for ${day}.` : 'Fetching this morning\u2019s issue.', false);
+  try{
+    const res = await fetch(url + '?t=' + Date.now(), {cache:'no-store'});
+    if(!res.ok) throw new Error(res.status + ' ' + res.statusText);
+    const text = (await res.text()).trim();
+    if(!text || !text.includes('@')) throw new Error('file is empty');
+    $('src').value = text;
+    build(text);
+    focus = -1;
+  }catch(err){
+    setEmpty(
+      day ? 'No issue for that date' : 'This morning\u2019s issue isn\u2019t there yet',
+      `Couldn\u2019t load ${url} — ${err.message}. The routine may still be running, or the run failed. You can paste an issue in by hand.`,
+      true
+    );
+    document.getElementById('railDate').textContent = 'not loaded';
+  }
+}
+$('btnReload').addEventListener('click',loadIssue);
+if (location.protocol === 'http:' || location.protocol === 'https:') loadIssue();
+
+</script>
+</body>
+</html>
